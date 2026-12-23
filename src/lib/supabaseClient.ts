@@ -9,8 +9,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
  * 3. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to your environment variables.
  *    (Never expose your Supabase `service_role` key in client-side code.)
  *
- * When these variables are missing, the app automatically falls back to `localStorage`
- * so the public storefront and hidden `#/admin` dashboard work immediately in preview mode.
+ * Without these variables, Supabase-backed authentication and admin access remain unavailable.
  */
 
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL ?? '').trim();

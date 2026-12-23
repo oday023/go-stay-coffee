@@ -6,6 +6,35 @@
 -- Enable UUID extension if not already enabled
 create extension if not exists "pgcrypto";
 
+-- Private allowlist contains the single Auth user allowed to administer the café.
+create schema if not exists private;
+
+create table if not exists private.super_admin (
+  singleton boolean primary key default true check (singleton),
+  user_id uuid not null unique references auth.users(id) on delete cascade
+);
+
+revoke all on schema private from public, anon, authenticated;
+revoke all on table private.super_admin from public, anon, authenticated;
+
+create or replace function public.is_super_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from private.super_admin as admin
+    where admin.singleton = true
+      and admin.user_id = (select auth.uid())
+  );
+$$;
+
+revoke all on function public.is_super_admin() from public, anon;
+grant execute on function public.is_super_admin() to authenticated;
+
 -- 1. Categories Table
 create table if not exists public.cafe_categories (
   id text primary key,
@@ -146,60 +175,73 @@ alter table public.orders enable row level security;
 alter table public.reservations enable row level security;
 
 -- Public read access for menu catalog & settings
+drop policy if exists "Public read cafe_categories" on public.cafe_categories;
 create policy "Public read cafe_categories"
   on public.cafe_categories for select using (true);
 
+drop policy if exists "Public read menu_items" on public.menu_items;
 create policy "Public read menu_items"
   on public.menu_items for select using (true);
 
+drop policy if exists "Public read cafe_settings" on public.cafe_settings;
 create policy "Public read cafe_settings"
   on public.cafe_settings for select using (true);
 
--- Authenticated admin full management on catalog & settings
--- (Tip: Create your admin account in Supabase Auth -> Users and disable public signups.)
+-- Only the explicitly allowlisted Super Admin may manage catalog & settings.
+drop policy if exists "Admin manage cafe_categories" on public.cafe_categories;
 create policy "Admin manage cafe_categories"
   on public.cafe_categories for all
-  using (auth.role() = 'authenticated')
-  with check (auth.role() = 'authenticated');
+  using (public.is_super_admin())
+  with check (public.is_super_admin());
 
+drop policy if exists "Admin manage menu_items" on public.menu_items;
 create policy "Admin manage menu_items"
   on public.menu_items for all
-  using (auth.role() = 'authenticated')
-  with check (auth.role() = 'authenticated');
+  using (public.is_super_admin())
+  with check (public.is_super_admin());
 
+drop policy if exists "Admin manage cafe_settings" on public.cafe_settings;
 create policy "Admin manage cafe_settings"
   on public.cafe_settings for all
-  using (auth.role() = 'authenticated')
-  with check (auth.role() = 'authenticated');
+  using (public.is_super_admin())
+  with check (public.is_super_admin());
 
 -- Customers can submit orders & reservations publicly; only admins can view/update/delete them
+drop policy if exists "Public insert orders" on public.orders;
 create policy "Public insert orders"
   on public.orders for insert with check (true);
 
+drop policy if exists "Admin read orders" on public.orders;
 create policy "Admin read orders"
-  on public.orders for select using (auth.role() = 'authenticated');
+  on public.orders for select using (public.is_super_admin());
 
+drop policy if exists "Admin update orders" on public.orders;
 create policy "Admin update orders"
   on public.orders for update
-  using (auth.role() = 'authenticated')
-  with check (auth.role() = 'authenticated');
+  using (public.is_super_admin())
+  with check (public.is_super_admin());
 
+drop policy if exists "Admin delete orders" on public.orders;
 create policy "Admin delete orders"
-  on public.orders for delete using (auth.role() = 'authenticated');
+  on public.orders for delete using (public.is_super_admin());
 
+drop policy if exists "Public insert reservations" on public.reservations;
 create policy "Public insert reservations"
   on public.reservations for insert with check (true);
 
+drop policy if exists "Admin read reservations" on public.reservations;
 create policy "Admin read reservations"
-  on public.reservations for select using (auth.role() = 'authenticated');
+  on public.reservations for select using (public.is_super_admin());
 
+drop policy if exists "Admin update reservations" on public.reservations;
 create policy "Admin update reservations"
   on public.reservations for update
-  using (auth.role() = 'authenticated')
-  with check (auth.role() = 'authenticated');
+  using (public.is_super_admin())
+  with check (public.is_super_admin());
 
+drop policy if exists "Admin delete reservations" on public.reservations;
 create policy "Admin delete reservations"
-  on public.reservations for delete using (auth.role() = 'authenticated');
+  on public.reservations for delete using (public.is_super_admin());
 
 -- =============================================================================
 -- Optional: Storage Bucket for Menu Images (run in Supabase Dashboard -> Storage or below)
@@ -208,18 +250,23 @@ insert into storage.buckets (id, name, public)
 values ('menu-images', 'menu-images', true)
 on conflict (id) do nothing;
 
+drop policy if exists "Public read menu-images" on storage.objects;
 create policy "Public read menu-images"
   on storage.objects for select
   using (bucket_id = 'menu-images');
 
+drop policy if exists "Admin upload menu-images" on storage.objects;
 create policy "Admin upload menu-images"
   on storage.objects for insert
-  with check (bucket_id = 'menu-images' and auth.role() = 'authenticated');
+  with check (bucket_id = 'menu-images' and public.is_super_admin());
 
+drop policy if exists "Admin update menu-images" on storage.objects;
 create policy "Admin update menu-images"
   on storage.objects for update
-  using (bucket_id = 'menu-images' and auth.role() = 'authenticated');
+  using (bucket_id = 'menu-images' and public.is_super_admin())
+  with check (bucket_id = 'menu-images' and public.is_super_admin());
 
+drop policy if exists "Admin delete menu-images" on storage.objects;
 create policy "Admin delete menu-images"
   on storage.objects for delete
-  using (bucket_id = 'menu-images' and auth.role() = 'authenticated');
+  using (bucket_id = 'menu-images' and public.is_super_admin());

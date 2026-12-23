@@ -3,237 +3,195 @@ import { isSupabaseConfigured, supabase } from '../lib/supabaseClient';
 export interface AuthUser {
   id: string;
   email: string;
-  mode: 'supabase' | 'local-demo';
+  mode: 'supabase';
 }
 
-interface StoredLocalCredential {
-  email: string;
-  saltHex: string;
-  hashHex: string;
-  createdAt: string;
-}
+type AuthResult = { user: AuthUser | null; error: string | null };
 
-const LOCAL_CRED_KEY = 'stay_cafe_admin_cred_v1';
-
-// Active local-demo session lives strictly in JS memory (never written to localStorage/sessionStorage).
-let memorySessionUser: AuthUser | null = null;
-const authListeners = new Set<(user: AuthUser | null) => void>();
-
-function notifyListeners(user: AuthUser | null) {
-  for (const listener of authListeners) {
-    listener(user);
+async function getAuthorizedUser(expectedUserId?: string): Promise<AuthResult> {
+  if (!isSupabaseConfigured || !supabase) {
+    return {
+      user: null,
+      error: 'تسجيل الدخول غير متاح. يرجى إعداد اتصال Supabase أولاً.',
+    };
   }
-}
 
-function bytesToHex(bytes: Uint8Array): string {
-  return Array.from(bytes)
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-}
-
-async function hashPassword(password: string, saltHex: string): Promise<string> {
-  const encoder = new TextEncoder();
-  const keyMaterial = await crypto.subtle.importKey(
-    'raw',
-    encoder.encode(password),
-    'PBKDF2',
-    false,
-    ['deriveBits']
-  );
-  const saltBytes = new Uint8Array(
-    saltHex.match(/.{1,2}/g)?.map((byte) => parseInt(byte, 16)) ?? []
-  );
-  const derived = await crypto.subtle.deriveBits(
-    {
-      name: 'PBKDF2',
-      salt: saltBytes,
-      iterations: 100000,
-      hash: 'SHA-256',
-    },
-    keyMaterial,
-    256
-  );
-  return bytesToHex(new Uint8Array(derived));
-}
-
-function timingSafeEqualHex(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  }
-  return diff === 0;
-}
-
-function readLocalCredential(): StoredLocalCredential | null {
   try {
-    const raw = localStorage.getItem(LOCAL_CRED_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as StoredLocalCredential;
-    if (!parsed.email || !parsed.saltHex || !parsed.hashHex) return null;
-    return parsed;
-  } catch {
-    return null;
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser();
+    if (userError || !user || (expectedUserId && user.id !== expectedUserId)) {
+      return {
+        user: null,
+        error: 'تعذّر التحقق من جلسة الدخول. يرجى تسجيل الدخول مجدداً.',
+      };
+    }
+
+    const { data: isSuperAdmin, error: roleError } = await supabase.rpc(
+      'is_super_admin'
+    );
+    if (roleError) {
+      console.error('Failed to verify the Super Admin role:', roleError);
+      return {
+        user: null,
+        error: 'تعذّر التحقق من صلاحيات المدير. تحقق من إعداد قاعدة البيانات والاتصال.',
+      };
+    }
+    if (isSuperAdmin !== true) {
+      return {
+        user: null,
+        error: 'هذا الحساب غير مخوّل للوصول إلى لوحة الإدارة.',
+      };
+    }
+
+    return {
+      user: {
+        id: user.id,
+        email: user.email ?? '',
+        mode: 'supabase',
+      },
+      error: null,
+    };
+  } catch (error) {
+    console.error('Unexpected error while verifying the Super Admin:', error);
+    return {
+      user: null,
+      error: 'تعذّر الاتصال بخدمة المصادقة. تحقق من الاتصال ثم حاول مجدداً.',
+    };
   }
 }
 
-/**
- * Clean authentication service abstraction.
- * - Uses real Supabase Auth when VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are configured.
- * - Falls back to a first-run local preview account (PBKDF2-SHA256 salted hash, in-memory session)
- *   so there are no hardcoded passwords in the codebase.
- */
 export const authService = {
-  getMode(): 'supabase' | 'local-demo' {
-    return isSupabaseConfigured ? 'supabase' : 'local-demo';
+  isConfigured(): boolean {
+    return isSupabaseConfigured;
   },
 
-  hasLocalAdminSetup(): boolean {
-    if (isSupabaseConfigured) return true;
-    return readLocalCredential() !== null;
-  },
-
-  async setupLocalAdmin(
-    email: string,
-    password: string
-  ): Promise<{ user: AuthUser | null; error: string | null }> {
-    const normalizedEmail = email.trim().toLowerCase();
-    if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      return { user: null, error: 'يرجى إدخال بريد إلكتروني صحيح.' };
-    }
-    if (password.length < 8) {
-      return { user: null, error: 'يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.' };
-    }
-
-    const salt = new Uint8Array(16);
-    crypto.getRandomValues(salt);
-    const saltHex = bytesToHex(salt);
-    const hashHex = await hashPassword(password, saltHex);
-
-    const record: StoredLocalCredential = {
-      email: normalizedEmail,
-      saltHex,
-      hashHex,
-      createdAt: new Date().toISOString(),
-    };
-
-    localStorage.setItem(LOCAL_CRED_KEY, JSON.stringify(record));
-    const user: AuthUser = {
-      id: 'local-admin',
-      email: normalizedEmail,
-      mode: 'local-demo',
-    };
-    memorySessionUser = user;
-    notifyListeners(user);
-    return { user, error: null };
-  },
-
-  async signIn(
-    email: string,
-    password: string
-  ): Promise<{ user: AuthUser | null; error: string | null }> {
+  async signIn(email: string, password: string): Promise<AuthResult> {
     const normalizedEmail = email.trim().toLowerCase();
     if (!normalizedEmail || !password) {
       return { user: null, error: 'يرجى إدخال البريد الإلكتروني وكلمة المرور.' };
     }
-
-    if (isSupabaseConfigured && supabase) {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: normalizedEmail,
-        password,
-      });
-      if (error || !data.user) {
-        return {
-          user: null,
-          error: 'بيانات الدخول غير صحيحة أو تعذّر الاتصال بالخادم.',
-        };
-      }
-      const user: AuthUser = {
-        id: data.user.id,
-        email: data.user.email ?? normalizedEmail,
-        mode: 'supabase',
-      };
-      notifyListeners(user);
-      return { user, error: null };
-    }
-
-    // Local preview demo mode
-    const stored = readLocalCredential();
-    if (!stored) {
+    if (!isSupabaseConfigured || !supabase) {
       return {
         user: null,
-        error: 'لم يتم إعداد حساب المدير التجريبي بعد.',
+        error: 'تسجيل الدخول غير متاح. يرجى إعداد اتصال Supabase أولاً.',
       };
     }
 
-    const candidateHash = await hashPassword(password, stored.saltHex);
-    if (
-      normalizedEmail !== stored.email ||
-      !timingSafeEqualHex(candidateHash, stored.hashHex)
-    ) {
-      return { user: null, error: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' };
+    let error: { message: string } | null;
+    try {
+      ({ error } = await supabase.auth.signInWithPassword({
+        email: normalizedEmail,
+        password,
+      }));
+    } catch (signInError) {
+      console.error('Unexpected Supabase sign-in error:', signInError);
+      return {
+        user: null,
+        error: 'تعذّر الاتصال بخدمة تسجيل الدخول. تحقق من الاتصال ثم حاول مجدداً.',
+      };
+    }
+    if (error) {
+      console.error('Supabase sign-in failed:', error);
+      return {
+        user: null,
+        error: 'البريد الإلكتروني أو كلمة المرور غير صحيحة، أو تعذّر الاتصال بالخادم.',
+      };
     }
 
-    const user: AuthUser = {
-      id: 'local-admin',
-      email: stored.email,
-      mode: 'local-demo',
-    };
-    memorySessionUser = user;
-    notifyListeners(user);
-    return { user, error: null };
+    const result = await getAuthorizedUser();
+    if (!result.user) {
+      try {
+        const { error: signOutError } = await supabase.auth.signOut();
+        if (signOutError) {
+          console.error('Failed to clear unauthorized Supabase session:', signOutError);
+        }
+      } catch (signOutError) {
+        console.error('Failed to clear unauthorized Supabase session:', signOutError);
+      }
+      return result;
+    }
+
+    return result;
   },
 
-  async signOut(): Promise<void> {
-    if (isSupabaseConfigured && supabase) {
-      await supabase.auth.signOut();
+  async signOut(): Promise<string | null> {
+    if (!supabase) return null;
+
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (!error) return null;
+      console.error('Supabase sign-out failed:', error);
+    } catch (error) {
+      console.error('Unexpected Supabase sign-out error:', error);
     }
-    memorySessionUser = null;
-    notifyListeners(null);
+
+    try {
+      const { error } = await supabase.auth.signOut({ scope: 'local' });
+      if (error) {
+        console.error('Failed to clear the local Supabase session:', error);
+        return 'تعذّر إنهاء الجلسة المحلية. أعد تحميل الصفحة وتحقق من الاتصال.';
+      }
+      return 'تم إنهاء الجلسة على هذا الجهاز، لكن تعذّر إنهاء الجلسات الأخرى.';
+    } catch (error) {
+      console.error('Unexpected error while clearing the local session:', error);
+      return 'تعذّر إنهاء الجلسة المحلية. أعد تحميل الصفحة وتحقق من الاتصال.';
+    }
   },
 
   async getSession(): Promise<AuthUser | null> {
-    if (isSupabaseConfigured && supabase) {
-      const { data } = await supabase.auth.getSession();
-      if (!data.session?.user) return null;
-      return {
-        id: data.session.user.id,
-        email: data.session.user.email ?? '',
-        mode: 'supabase',
-      };
-    }
-    return memorySessionUser;
-  },
+    if (!isSupabaseConfigured || !supabase) return null;
 
-  resetLocalAdmin(): void {
-    if (isSupabaseConfigured) return;
-    localStorage.removeItem(LOCAL_CRED_KEY);
-    memorySessionUser = null;
-    notifyListeners(null);
+    let sessionUserId: string | null;
+    try {
+      const result = await supabase.auth.getSession();
+      if (result.error) {
+        console.error('Failed to restore Supabase session:', result.error);
+        return null;
+      }
+      sessionUserId = result.data.session?.user.id ?? null;
+    } catch (error) {
+      console.error('Unexpected error while restoring Supabase session:', error);
+      return null;
+    }
+    if (!sessionUserId) return null;
+
+    const result = await getAuthorizedUser(sessionUserId);
+    if (!result.user) {
+      try {
+        const { error: signOutError } = await supabase.auth.signOut();
+        if (signOutError) {
+          console.error('Failed to clear unauthorized Supabase session:', signOutError);
+        }
+      } catch (signOutError) {
+        console.error('Failed to clear unauthorized Supabase session:', signOutError);
+      }
+    }
+    return result.user;
   },
 
   onAuthChange(callback: (user: AuthUser | null) => void): () => void {
-    authListeners.add(callback);
+    if (!supabase) return () => undefined;
 
-    let supabaseUnsub: (() => void) | null = null;
-    if (isSupabaseConfigured && supabase) {
-      const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-        if (!session?.user) {
-          callback(null);
-          return;
-        }
-        callback({
-          id: session.user.id,
-          email: session.user.email ?? '',
-          mode: 'supabase',
+    let revision = 0;
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      const currentRevision = ++revision;
+      if (!session) {
+        callback(null);
+        return;
+      }
+
+      window.setTimeout(() => {
+        void getAuthorizedUser(session.user.id).then(({ user }) => {
+          if (currentRevision === revision) callback(user);
         });
-      });
-      supabaseUnsub = () => data.subscription.unsubscribe();
-    }
+      }, 0);
+    });
 
     return () => {
-      authListeners.delete(callback);
-      supabaseUnsub?.();
+      revision += 1;
+      data.subscription.unsubscribe();
     };
   },
 };

@@ -11,7 +11,6 @@ import {
   FolderKanban,
   LogOut,
   Plus,
-  RotateCcw,
   Search,
   Settings,
   Trash2,
@@ -32,7 +31,6 @@ import {
   getOrders,
   getReservations,
   reorderCategories,
-  resetLocalCatalogToDefaults,
   updateCafeSettings,
   updateCategory,
   updateMenuItem,
@@ -40,7 +38,6 @@ import {
   updateReservationStatus,
 } from '../../api/menuService';
 import { CURRENCY_LABEL } from '../../data/menu';
-import { isSupabaseConfigured } from '../../lib/supabaseClient';
 import type {
   CafeSettings,
   CafeStatusMode,
@@ -70,7 +67,7 @@ const ORDER_TYPE_AR: Record<OrderRecord['orderType'], string> = {
 
 interface AdminDashboardProps {
   user: AuthUser;
-  onSignOut: () => void;
+  onSignOut: (error: string | null) => void;
   onBackToStore: () => void;
 }
 
@@ -362,15 +359,9 @@ export function AdminDashboard({
     }
   };
 
-  const handleResetCatalog = async () => {
-    resetLocalCatalogToDefaults();
-    await loadAll();
-    notify('تمت استعادة المنيو والإعدادات الافتراضية.');
-  };
-
   const handleSignOutClick = async () => {
-    await authService.signOut();
-    onSignOut();
+    const error = await authService.signOut();
+    onSignOut(error);
   };
 
   const navTabs: { id: AdminTab; label: string; icon: typeof Coffee; count?: number }[] = [
@@ -403,7 +394,7 @@ export function AdminDashboard({
             <span className="hidden md:inline-flex items-center gap-1.5 text-xs text-[#E9DFCE]/80">
               <Database className="w-3.5 h-3.5 text-[#C69763]" />
               <span>
-                {isSupabaseConfigured ? 'متصل بـ Supabase' : 'معاينة محلية'}
+                متصل بـ Supabase
               </span>
             </span>
 
@@ -1092,16 +1083,6 @@ export function AdminDashboard({
                   </p>
                 </div>
 
-                {!isSupabaseConfigured && (
-                  <button
-                    type="button"
-                    onClick={() => void handleResetCatalog()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#3B2318]/15 text-xs font-bold text-[#7D5838] hover:text-[#2E1B12] hover:bg-[#E9DFCE] cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>استعادة المنيو الافتراضي</span>
-                  </button>
-                )}
               </div>
 
               {/* Status Override */}

@@ -71,6 +71,7 @@ export default function App() {
   const [isAdminRoute, setIsAdminRoute] = useState<boolean>(isAdminRouteActive);
   const [adminUser, setAdminUser] = useState<AuthUser | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
+  const [authNotice, setAuthNotice] = useState('');
 
   const [menuItems, setMenuItems] = useState<MenuItem[]>(MENU_ITEMS);
   const [categories, setCategories] = useState<MenuCategory[]>(MENU_CATEGORIES);
@@ -263,7 +264,11 @@ export default function App() {
     if (!adminUser) {
       return (
         <AdminLogin
-          onAuthenticated={(user) => setAdminUser(user)}
+          initialError={authNotice}
+          onAuthenticated={(user) => {
+            setAuthNotice('');
+            setAdminUser(user);
+          }}
           onBackToStore={navigateBackToStore}
         />
       );
@@ -272,7 +277,10 @@ export default function App() {
     return (
       <AdminDashboard
         user={adminUser}
-        onSignOut={() => setAdminUser(null)}
+        onSignOut={(error) => {
+          setAuthNotice(error ?? '');
+          setAdminUser(null);
+        }}
         onBackToStore={navigateBackToStore}
       />
     );
