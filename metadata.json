@@ -1,0 +1,6 @@
+{
+  "name": "Stay Café",
+  "description": "كافيه Stay — قائمة رقمية تفاعلية للقهوة الساخنة والباردة والحلويات والميلك شيك مع سلة طلبات وحجز طاولات.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

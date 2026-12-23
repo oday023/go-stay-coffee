@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+@theme {
+  --color-espresso: #3b2318;
+  --color-espresso-deep: #2e1b12;
+  --color-espresso-logo: #462e23;
+  --color-espresso-soft: #543728;
+  --color-cream: #f5efe6;
+  --color-oat: #e9dfce;
+  --color-oat-dark: #dccdb5;
+  --color-caramel: #c69763;
+  --color-caramel-dark: #9c6f3e;
+  --color-caramel-soft: #d9b68c;
+
+  --font-display: "Cairo", "Tajawal", sans-serif;
+  --font-body: "Tajawal", "Cairo", sans-serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-body);
+    background-color: #f5efe6;
+    color: #2e1b12;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+/* Smooth custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #e9dfce;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c69763;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9c6f3e;
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Hide scrollbar on horizontal category bar on small viewports */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes stayFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes staySlideInLeft {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.animate-stay-fade {
+  animation: stayFadeIn 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-stay-drawer {
+  animation: staySlideInLeft 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
