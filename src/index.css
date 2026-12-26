@@ -95,3 +95,58 @@
 .animate-stay-drawer {
   animation: staySlideInLeft 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+@keyframes stayLogoFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes stayLogoSheen {
+  0%, 65%, 100% {
+    transform: translateX(-140%) rotate(18deg);
+    opacity: 0;
+  }
+  72% {
+    opacity: 0.55;
+  }
+  88% {
+    transform: translateX(140%) rotate(18deg);
+    opacity: 0;
+  }
+}
+
+.stay-logo-mark,
+.stay-logo-feature {
+  animation: stayLogoFloat 6s ease-in-out infinite;
+}
+
+.stay-logo-mark::after,
+.stay-logo-feature::after {
+  content: "";
+  position: absolute;
+  inset: -60% -80%;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    transparent 42%,
+    rgba(255, 255, 255, 0.05) 48%,
+    rgba(255, 255, 255, 0.24) 52%,
+    transparent 60%
+  );
+  animation: stayLogoSheen 7s ease-in-out infinite;
+}
+
+.stay-logo-feature {
+  animation-duration: 7s;
+}
+
+@media (hover: hover) {
+  .stay-logo-mark:hover,
+  .stay-logo-feature:hover {
+    filter: brightness(1.08);
+  }
+}

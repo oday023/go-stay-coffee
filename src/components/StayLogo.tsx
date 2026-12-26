@@ -84,7 +84,7 @@ export function StayLogo({ variant = 'header', className = '' }: StayLogoProps) 
   if (variant === 'hero') {
     return (
       <div
-        className={`relative flex items-center justify-center rounded-[2rem] bg-[#462E23] overflow-hidden select-none ${className}`}
+        className={`stay-logo-feature relative flex items-center justify-center rounded-[2rem] bg-[#462E23] overflow-hidden select-none ${className}`}
       >
         {!imgFailed ? (
           <img
@@ -106,7 +106,7 @@ export function StayLogo({ variant = 'header', className = '' }: StayLogoProps) 
   if (variant === 'footer') {
     return (
       <div className={`flex items-center gap-3 select-none ${className}`}>
-        <div className="w-12 h-12 rounded-xl bg-[#462E23] border border-[#C69763]/30 overflow-hidden shrink-0 flex items-center justify-center">
+        <div className="stay-logo-mark relative w-12 h-12 rounded-xl bg-[#462E23] border border-[#C69763]/30 overflow-hidden shrink-0 flex items-center justify-center">
           {!imgFailed ? (
             <img
               src={LOGO_SRC}
@@ -132,7 +132,7 @@ export function StayLogo({ variant = 'header', className = '' }: StayLogoProps) 
   // Header compact single-zone brand mark
   return (
     <div className={`flex items-center gap-2.5 shrink-0 select-none ${className}`}>
-      <div className="w-10 h-10 rounded-xl bg-[#462E23] border border-[#C69763]/35 overflow-hidden shrink-0 flex items-center justify-center">
+      <div className="stay-logo-mark relative w-10 h-10 rounded-xl bg-[#462E23] border border-[#C69763]/35 overflow-hidden shrink-0 flex items-center justify-center">
         {!imgFailed ? (
           <img
             src={LOGO_SRC}
