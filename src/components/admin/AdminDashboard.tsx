@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
+  Calculator,
   Check,
   ClipboardList,
   Coffee,
@@ -38,6 +39,7 @@ import {
   updateReservationStatus,
 } from '../../api/menuService';
 import { CURRENCY_LABEL } from '../../data/menu';
+import { AccountingDashboard } from './AccountingDashboard';
 import type {
   CafeSettings,
   CafeStatusMode,
@@ -51,7 +53,7 @@ import { MenuItemVisual } from '../MenuItemVisual';
 import { StayLogo } from '../StayLogo';
 import { MenuItemModal } from './MenuItemModal';
 
-type AdminTab = 'menu' | 'categories' | 'orders' | 'settings';
+type AdminTab = 'menu' | 'categories' | 'orders' | 'accounting' | 'settings';
 
 const STATUS_OPTIONS: { id: FulfillmentStatus; label: string; tone: string }[] = [
   { id: 'new', label: 'جديد', tone: 'bg-[#C69763]/20 text-[#8B5E2D] border-[#C69763]/50' },
@@ -319,27 +321,34 @@ export function AdminDashboard({
   const handleCreateSampleOrder = async () => {
     const sampleItem = items[0];
     if (!sampleItem) return;
-    const created = await createOrder({
-      orderNumber: `STAY-${1100 + Math.floor(Math.random() * 800)}`,
-      customerName: 'عميل تجريبي',
-      customerPhone: '0500000000',
-      orderType: 'dine-in',
-      tableNumber: '4',
-      paymentMethod: 'cash',
-      items: [
-        {
-          id: sampleItem.id,
-          name: sampleItem.name,
-          price: sampleItem.price,
-          quantity: 1,
-        },
-      ],
-      subtotal: sampleItem.price,
-      deliveryFee: 0,
-      total: sampleItem.price,
-    });
-    setOrders((prev) => [created, ...prev]);
-    notify('تمت إضافة طلب تجريبي للمعاينة.');
+    try {
+      await createOrder({
+        orderNumber: `STAY-${1100 + Math.floor(Math.random() * 800)}`,
+        customerName: 'عميل تجريبي',
+        customerPhone: '0500000000',
+        orderType: 'dine-in',
+        tableNumber: '4',
+        paymentMethod: 'cash',
+        items: [
+          {
+            id: sampleItem.id,
+            name: sampleItem.name,
+            price: sampleItem.price,
+            quantity: 1,
+          },
+        ],
+        subtotal: sampleItem.price,
+        deliveryFee: 0,
+        total: sampleItem.price,
+      });
+      setOrders(await getOrders());
+      notify('تمت إضافة طلب تجريبي للمعاينة.');
+    } catch (error) {
+      notify(
+        error instanceof Error ? error.message : 'تعذّر إنشاء الطلب التجريبي.',
+        'err'
+      );
+    }
   };
 
   // Handlers: Settings
@@ -374,6 +383,7 @@ export function AdminDashboard({
       count: orders.filter((o) => o.status === 'new').length +
         reservations.filter((r) => r.status === 'new').length,
     },
+    { id: 'accounting', label: 'النظام المحاسبي', icon: Calculator },
     { id: 'settings', label: 'إعدادات الكافيه', icon: Settings },
   ];
 
@@ -954,10 +964,20 @@ export function AdminDashboard({
                           <button
                             type="button"
                             onClick={async () => {
-                              await deleteOrder(order.id);
-                              setOrders((prev) =>
-                                prev.filter((o) => o.id !== order.id)
-                              );
+                              try {
+                                await deleteOrder(order.id);
+                                setOrders((prev) =>
+                                  prev.filter((o) => o.id !== order.id)
+                                );
+                                notify('تم حذف الطلب وإلغاء قيده المحاسبي.');
+                              } catch (error) {
+                                notify(
+                                  error instanceof Error
+                                    ? error.message
+                                    : 'تعذّر حذف الطلب.',
+                                  'err'
+                                );
+                              }
                             }}
                             className="p-1.5 rounded-lg text-[#8A3B3B] hover:bg-[#8A3B3B]/10 cursor-pointer"
                             aria-label="حذف الطلب"
@@ -1050,10 +1070,20 @@ export function AdminDashboard({
                       <button
                         type="button"
                         onClick={async () => {
-                          await deleteReservation(res.id);
-                          setReservations((prev) =>
-                            prev.filter((r) => r.id !== res.id)
-                          );
+                          try {
+                            await deleteReservation(res.id);
+                            setReservations((prev) =>
+                              prev.filter((r) => r.id !== res.id)
+                            );
+                            notify('تم حذف الحجز.');
+                          } catch (error) {
+                            notify(
+                              error instanceof Error
+                                ? error.message
+                                : 'تعذّر حذف الحجز.',
+                              'err'
+                            );
+                          }
                         }}
                         className="p-1.5 rounded-lg text-[#8A3B3B] hover:bg-[#8A3B3B]/10 cursor-pointer"
                         aria-label="حذف الحجز"
@@ -1066,6 +1096,8 @@ export function AdminDashboard({
               </div>
             )}
           </section>
+        ) : activeTab === 'accounting' ? (
+          <AccountingDashboard reservations={reservations} />
         ) : (
           /* ================= TAB 4: CAFÉ SETTINGS ================= */
           settingsDraft && (

@@ -119,9 +119,54 @@
   }
 }
 
+@keyframes stayLogoLetterIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes stayLogoLetterFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+
+@keyframes stayQuoteFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .stay-logo-mark,
 .stay-logo-feature {
   animation: stayLogoFloat 6s ease-in-out infinite;
+}
+
+.stay-logo-letter {
+  display: inline-block;
+  animation: stayLogoLetterFloat 4.2s ease-in-out infinite;
+}
+
+.stay-logo-glyph {
+  display: inline-block;
+  animation: stayLogoLetterIn 650ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-stay-quote {
+  animation: stayQuoteFade 450ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .stay-logo-mark::after,
@@ -138,6 +183,29 @@
     transparent 60%
   );
   animation: stayLogoSheen 7s ease-in-out infinite;
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  .accounting-report,
+  .accounting-report * {
+    visibility: visible !important;
+  }
+
+  .accounting-report {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    color: #000;
+    background: #fff;
+  }
+
+  .accounting-print-hide {
+    display: none !important;
+  }
 }
 
 .stay-logo-feature {

@@ -6,6 +6,32 @@ interface StayLogoProps {
   className?: string;
 }
 
+function AnimatedStayWord({ className = '' }: { className?: string }) {
+  return (
+    <span
+      role="img"
+      aria-label="Stay"
+      dir="ltr"
+      className={className}
+    >
+      {'Stay'.split('').map((letter, index) => (
+        <span
+          key={`${letter}-${index}`}
+          className="stay-logo-letter"
+          style={{ animationDelay: `${850 + index * 130}ms` }}
+        >
+          <span
+            className="stay-logo-glyph"
+            style={{ animationDelay: `${index * 95}ms` }}
+          >
+            {letter}
+          </span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 const LOGO_SRC = '/assets/aistudio/IMG-20261219-WA0247_fff2beb4.jpg';
 
 /**
@@ -120,9 +146,7 @@ export function StayLogo({ variant = 'header', className = '' }: StayLogoProps) 
           )}
         </div>
         <div className="flex flex-col leading-tight">
-          <span className="font-display text-xl font-bold text-[#F5EFE6] tracking-wide">
-            Stay
-          </span>
+          <AnimatedStayWord className="font-display text-xl font-bold text-[#F5EFE6] tracking-wide" />
           <span className="text-xs text-[#C69763]">كافيه وحلويات</span>
         </div>
       </div>
@@ -145,9 +169,7 @@ export function StayLogo({ variant = 'header', className = '' }: StayLogoProps) 
           <StayLogoFallbackSvg color="#E9DFCE" className="w-8 h-8" />
         )}
       </div>
-      <span className="font-display text-xl font-extrabold text-[#F5EFE6] tracking-wide whitespace-nowrap">
-        Stay
-      </span>
+      <AnimatedStayWord className="font-display text-xl font-extrabold text-[#F5EFE6] tracking-wide whitespace-nowrap" />
     </div>
   );
 }

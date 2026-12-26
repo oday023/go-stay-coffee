@@ -566,20 +566,26 @@ export async function createOrder(
   };
 
   if (isSupabaseConfigured && supabase) {
-    await supabase.from('orders').insert({
-      order_number: newOrder.orderNumber,
-      customer_name: newOrder.customerName,
-      customer_phone: newOrder.customerPhone,
-      order_type: newOrder.orderType,
-      table_number: newOrder.tableNumber ?? null,
-      delivery_address: newOrder.deliveryAddress ?? null,
-      payment_method: newOrder.paymentMethod,
-      items: newOrder.items,
-      subtotal: newOrder.subtotal,
-      delivery_fee: newOrder.deliveryFee,
-      total: newOrder.total,
-      status: newOrder.status,
-    });
+    const { data, error } = await supabase
+      .from('orders')
+      .insert({
+        order_number: newOrder.orderNumber,
+        customer_name: newOrder.customerName,
+        customer_phone: newOrder.customerPhone,
+        order_type: newOrder.orderType,
+        table_number: newOrder.tableNumber ?? null,
+        delivery_address: newOrder.deliveryAddress ?? null,
+        payment_method: newOrder.paymentMethod,
+        items: newOrder.items,
+        subtotal: newOrder.subtotal,
+        delivery_fee: newOrder.deliveryFee,
+        total: newOrder.total,
+        status: newOrder.status,
+      });
+    if (error) {
+      console.error('Failed to save order and its accounting entry:', error);
+      throw new Error('تعذّر حفظ الطلب. يرجى المحاولة مجدداً.');
+    }
     emitDataUpdate();
     return newOrder;
   }
@@ -612,7 +618,11 @@ export async function updateOrderStatus(
 
 export async function deleteOrder(id: string): Promise<void> {
   if (isSupabaseConfigured && supabase) {
-    await supabase.from('orders').delete().eq('id', id);
+    const { error } = await supabase.from('orders').delete().eq('id', id);
+    if (error) {
+      console.error('Failed to delete order and void accounting entry:', error);
+      throw new Error('تعذّر حذف الطلب أو إلغاء قيده المحاسبي.');
+    }
     emitDataUpdate();
     return;
   }
@@ -661,17 +671,23 @@ export async function createReservation(
   };
 
   if (isSupabaseConfigured && supabase) {
-    await supabase.from('reservations').insert({
-      code: newRes.code,
-      full_name: newRes.fullName,
-      phone: newRes.phone,
-      guests: newRes.guests,
-      reservation_date: newRes.date,
-      reservation_time: newRes.time,
-      seating: newRes.seating,
-      notes: newRes.notes,
-      status: newRes.status,
-    });
+    const { data, error } = await supabase
+      .from('reservations')
+      .insert({
+        code: newRes.code,
+        full_name: newRes.fullName,
+        phone: newRes.phone,
+        guests: newRes.guests,
+        reservation_date: newRes.date,
+        reservation_time: newRes.time,
+        seating: newRes.seating,
+        notes: newRes.notes,
+        status: newRes.status,
+      });
+    if (error) {
+      console.error('Failed to save reservation:', error);
+      throw new Error('تعذّر حفظ الحجز. يرجى المحاولة مجدداً.');
+    }
     emitDataUpdate();
     return newRes;
   }
@@ -704,7 +720,11 @@ export async function updateReservationStatus(
 
 export async function deleteReservation(id: string): Promise<void> {
   if (isSupabaseConfigured && supabase) {
-    await supabase.from('reservations').delete().eq('id', id);
+    const { error } = await supabase.from('reservations').delete().eq('id', id);
+    if (error) {
+      console.error('Failed to delete reservation:', error);
+      throw new Error('تعذّر حذف الحجز.');
+    }
     emitDataUpdate();
     return;
   }

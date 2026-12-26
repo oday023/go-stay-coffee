@@ -44,6 +44,7 @@ export function CheckoutModal({
     }
   }, [isOpen, deliveryAddress]);
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<{
     orderNumber: string;
     total: number;
@@ -89,6 +90,7 @@ export function CheckoutModal({
     const randomNum = 1040 + Math.floor(Math.random() * 890);
     const orderNumber = `STAY-${randomNum}`;
 
+    setSubmitting(true);
     try {
       await createOrder({
         orderNumber,
@@ -108,23 +110,28 @@ export function CheckoutModal({
         deliveryFee: deliveryCharge,
         total,
       });
-    } catch {
-      // keep preview checkout resilient even if remote table isn't seeded yet
+      setConfirmedOrder({
+        orderNumber,
+        total,
+        eta:
+          orderType === 'delivery'
+            ? '30 – 40 دقيقة'
+            : orderType === 'pickup'
+            ? '10 – 15 دقيقة'
+            : '8 – 12 دقيقة',
+        typeLabel: ORDER_TYPE_LABELS[orderType],
+        name: customerName.trim(),
+      });
+      onOrderConfirmed();
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : 'تعذّر حفظ الطلب. يرجى المحاولة مجدداً.'
+      );
+    } finally {
+      setSubmitting(false);
     }
-
-    setConfirmedOrder({
-      orderNumber,
-      total,
-      eta:
-        orderType === 'delivery'
-          ? '30 – 40 دقيقة'
-          : orderType === 'pickup'
-          ? '10 – 15 دقيقة'
-          : '8 – 12 دقيقة',
-      typeLabel: ORDER_TYPE_LABELS[orderType],
-      name: customerName.trim(),
-    });
-    onOrderConfirmed();
   };
 
   return (
@@ -323,9 +330,10 @@ export function CheckoutModal({
 
               <button
                 type="submit"
-                className="w-full py-3.5 rounded-xl bg-[#C69763] text-[#2E1B12] font-display font-extrabold text-base hover:bg-[#D4A773] active:scale-[0.99] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E1B12]"
+                disabled={submitting}
+                className="w-full py-3.5 rounded-xl bg-[#C69763] text-[#2E1B12] font-display font-extrabold text-base hover:bg-[#D4A773] active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E1B12]"
               >
-                تأكيد الطلب ({total} {CURRENCY_LABEL})
+                {submitting ? 'جاري تسجيل الطلب...' : `تأكيد الطلب (${total} ${CURRENCY_LABEL})`}
               </button>
             </form>
           )}

@@ -147,6 +147,7 @@ export function ReservationSection({ settings }: ReservationSectionProps) {
   const [seating, setSeating] = useState<'indoor' | 'outdoor'>('indoor');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [confirmation, setConfirmation] = useState<ReservationDetails | null>(
     null
   );
@@ -175,13 +176,19 @@ export function ReservationSection({ settings }: ReservationSectionProps) {
       notes: notes.trim(),
     };
 
+    setSubmitting(true);
     try {
       await createReservation(details);
-    } catch {
-      // keep preview confirmation working seamlessly
+      setConfirmation(details);
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : 'تعذّر حفظ الحجز. يرجى المحاولة مجدداً.'
+      );
+    } finally {
+      setSubmitting(false);
     }
-
-    setConfirmation(details);
   };
 
   const whatsappHref = buildWhatsAppHref(settings.whatsapp);
@@ -409,9 +416,10 @@ export function ReservationSection({ settings }: ReservationSectionProps) {
 
                 <button
                   type="submit"
-                  className="w-full py-3.5 rounded-xl bg-[#C69763] text-[#2E1B12] font-display font-extrabold text-base hover:bg-[#D4A773] active:scale-[0.99] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E1B12]"
+                  disabled={submitting}
+                  className="w-full py-3.5 rounded-xl bg-[#C69763] text-[#2E1B12] font-display font-extrabold text-base hover:bg-[#D4A773] active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E1B12]"
                 >
-                  تأكيد حجز الطاولة
+                  {submitting ? 'جاري تسجيل الحجز...' : 'تأكيد حجز الطاولة'}
                 </button>
               </form>
             )}

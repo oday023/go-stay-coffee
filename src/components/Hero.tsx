@@ -1,5 +1,6 @@
 import { ArrowDownLeft, Calendar, Clock } from 'lucide-react';
 import type { CafeSettings } from '../types';
+import { QuoteRotator } from './QuoteRotator';
 import { StayLogo } from './StayLogo';
 
 interface HeroProps {
@@ -73,6 +74,7 @@ export function Hero({ settings, categoriesCount, itemsCount }: HeroProps) {
                 بين القهوة المختصة المحمصة بعناية، والمشروبات الباردة المنعشة،
                 والحلويات التي تُحضّر طازجة لتكتمل لحظتك.
               </p>
+              <QuoteRotator />
             </div>
 
             {/* Primary & Secondary CTAs */}
